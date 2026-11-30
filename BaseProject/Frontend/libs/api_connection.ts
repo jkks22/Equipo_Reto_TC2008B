@@ -8,7 +8,7 @@
 
 'use strict';
 
-import { randomColor } from '../libs/color.ts';
+import { randomColor, type Color } from '../libs/color.ts';
 import { Object3DProgram } from './object3d_multi_shader';
 import { Scene } from '../libs/scene_multi_shader.js';
 
@@ -22,9 +22,18 @@ export const obstacles: Object3DProgram[] = [];
 // Define the data object to send to the server
 const initData = {
     NAgents: 20,
+    NAmbulances: 1,
     width: 28,
     height: 28
 };
+
+// Colors used to tell the vehicles apart
+const AMBULANCE_COLOR: Color = [1, 0.1, 0.1, 1];
+const YIELDING_COLOR: Color = [1, 0.85, 0.1, 1];
+const AMBULANCE_SCALE = 1.3;
+
+// The original color of every car, to restore it after it stops yielding
+const baseColors = new Map<string, Color>();
 
 
 /* FUNCTIONS FOR THE INTERACTION WITH THE MESA SERVER */
@@ -77,8 +86,17 @@ export async function getAgents(
             if (agents.length == 0) {
                 // Create new agents and add them to the agents array
                 for (const agent of result.positions) {
-                    const newAgent = scene.duplicateObject(name + agent.id, name, randomColor());
+                    const isAmbulance = agent.type === 'ambulance';
+                    const color: Color = isAmbulance ? [...AMBULANCE_COLOR] as Color : randomColor();
+                    const newAgent = scene.duplicateObject(name + agent.id, name, color);
                     newAgent.id = agent.id;
+                    baseColors.set(agent.id, color);
+                    if (isAmbulance) {
+                        // Make the ambulance stand out from the cars
+                        newAgent.transforms.s.x = AMBULANCE_SCALE;
+                        newAgent.transforms.s.y = AMBULANCE_SCALE;
+                        newAgent.transforms.s.z = AMBULANCE_SCALE;
+                    }
                     newAgent.setPosition(agent.x, agent.y, agent.z);
                     // Store the initial position
                     newAgent['oldPosArray'] = newAgent.posArray;
@@ -97,6 +115,14 @@ export async function getAgents(
                         // Update the agent's position
                         current_agent.oldPosArray = current_agent.posArray;
                         current_agent.setPosition(agent.x, agent.y, agent.z);
+
+                        // Cars highlight while they make way for an ambulance
+                        if (agent.type === 'car') {
+                            const base = baseColors.get(agent.id);
+                            current_agent.color = agent.yielding
+                                ? [...YIELDING_COLOR] as Color
+                                : [...(base ?? current_agent.color)] as Color;
+                        }
                     }
 
                     //console.log("OLD: ", current_agent.oldPosArray,

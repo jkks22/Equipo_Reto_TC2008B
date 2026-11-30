@@ -10,6 +10,7 @@ from traffic_base.model import CityModel
 
 # Size of the board:
 number_agents = 10
+number_ambulances = 1
 width = 28
 height = 28
 cityModel = None
@@ -25,11 +26,13 @@ cors = CORS(app, origins=["http://localhost"])
 @app.route("/init", methods=["GET", "POST"])
 @cross_origin()
 def initModel():
-    global currentStep, cityModel, number_agents, width, height
+    global currentStep, cityModel, number_agents, number_ambulances, width, height
 
     if request.method == "POST":
         try:
             number_agents = int(request.json.get("NAgents"))
+            # Optional: how many ambulances patrol the city
+            number_ambulances = int(request.json.get("NAmbulances", number_ambulances))
             width = int(request.json.get("width"))
             height = int(request.json.get("height"))
             currentStep = 0
@@ -38,10 +41,10 @@ def initModel():
             print(e)
             return jsonify({"message": "Error initializing the model"}), 500
 
-    print(f"Model parameters:{number_agents, width, height}")
+    print(f"Model parameters:{number_agents, number_ambulances, width, height}")
 
     # Create the model using the parameters sent by the application
-    cityModel = CityModel(number_agents)
+    cityModel = CityModel(number_agents, n_ambulances=number_ambulances)
 
     # Return a message to saying that the model was created successfully
     return jsonify(
@@ -60,22 +63,20 @@ def getAgents():
         # Note that the positions are sent as a list of dictionaries, where each dictionary has the id and position of an agent.
         # The y coordinate is set to 1, since the agents are in a 3D world. The z coordinate corresponds to the row (y coordinate) of the grid in mesa.
         try:
-            agentCells = cityModel.grid.all_cells.select(
-                lambda cell: any(isinstance(obj, Car) for obj in cell.agents)
-            ).cells
-            # print(f"CELLS: {agentCells}")
-
-            agents = [
-                (cell.coordinate, agent)
-                for cell in agentCells
-                for agent in cell.agents
-                if isinstance(agent, Car)
-            ]
-            # print(f"AGENTS: {agents}")
-
+            # Cars and ambulances are both vehicles. The "type" lets the client
+            # draw them differently, and "yielding" marks the cars that are
+            # getting out of an ambulance's way.
             agentPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
-                for (coordinate, a) in agents
+                {
+                    "id": str(a.unique_id),
+                    "type": "ambulance" if isinstance(a, Ambulance) else "car",
+                    "x": a.coord[0],
+                    "y": 1,
+                    "z": a.coord[1],
+                    "yielding": bool(getattr(a, "yielding", False)),
+                }
+                for a in cityModel.agents
+                if isinstance(a, Vehicle)
             ]
             # print(f"AGENT POSITIONS: {agentPositions}")
 

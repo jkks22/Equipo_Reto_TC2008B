@@ -119,3 +119,36 @@ To launch both the frontend and backend, follow these steps:
 - It should render a simple scene with cubes that are moving:
 
 ![RandomAgentSimulation](../Images/Basic_Demo.png)
+
+# Ambulancia (TrafficBackend)
+
+El modelo `TrafficBackend` incluye ahora carros que recorren la ciudad hacia un
+destino aleatorio y una **ambulancia** con la sirena encendida.
+
+- **Carros** (`Car`): siguen las calles, se detienen en semáforos en rojo y no
+  entran a una celda ocupada. Si dos carros se bloquean entre sí durante varios
+  pasos, uno busca otra ruta para evitar atascos.
+- **Ambulancia** (`Ambulance`): avanza 2 celdas por paso, ignora los semáforos
+  en rojo y recorre los destinos (`D`) como si fueran hospitales. En cada paso
+  anuncia las siguientes 8 celdas de su ruta (su *corredor*).
+- **Ceder el paso**: los carros que están en el corredor se cambian al carril
+  paralelo si está libre. Si no hay carril libre, siguen avanzando para
+  despejar la vía. La ambulancia también puede rebasar por el otro carril.
+
+`/getAgents` devuelve ahora, por cada vehículo, `type` (`"car"` o
+`"ambulance"`) y `yielding` (el carro está cediendo el paso). En el frontend la
+ambulancia se dibuja roja y más grande, y los carros que ceden el paso se ven
+amarillos.
+
+Para cambiar el número de ambulancias, `initData` en
+`Frontend/libs/api_connection.ts` acepta `NAmbulances` (por defecto 1).
+
+Para ejecutarlo localmente, el backend se inicia desde `TrafficBackend`:
+
+```bash
+cd TrafficBackend
+pip install -r requirements.txt
+python city_server.py
+```
+
+`docker-compose.yml` ya apunta a `TrafficBackend`.
