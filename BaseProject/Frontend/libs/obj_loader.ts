@@ -71,13 +71,13 @@ export class ObjLoader {
         // [['2164', '65, '2164'], ['2172', '76', '2172'], ['1725', '77', '1725']]
         let faceVerts: string[][] = parts.slice(1).map(face => face.split('/'));
 
-        // OBJ permite índices negativos (relativos al final de la lista)
+        // convierte un indice del obj, positivo o negativo, a posicion en la lista
         const index = (value: string, list: number[][]) => {
             const i = parseInt(value);
             return i < 0 ? list.length + i : i;
         };
 
-        // Las caras con más de 3 vértices se dividen en triángulos (abanico)
+        // divide las caras de mas de 3 vertices en triangulos
         const order: number[] = [];
         for (let i = 1; i < faceVerts.length - 1; i++) {
             order.push(0, i, i + 1);
@@ -89,9 +89,8 @@ export class ObjLoader {
             const [v, t, n] = vert;
             objData.faces.push({ v, t: t || undefined, n: n || undefined });
 
+            // llena posicion, textura, normal y color de cada vertice, con 0 si el archivo no los trae
             arrays.a_position.data.push(...objData.vertices[index(v, objData.vertices)]);
-            // Se llenan todos los atributos para cada vértice, aunque el archivo
-            // no traiga texturas o normales, para que WebGL tenga el mismo número de elementos
             arrays.a_texCoord.data.push(...(t ? objData.textures[index(t, objData.textures)].slice(0, 2) : [0, 0]));
             arrays.a_normal.data.push(...(n ? objData.normals[index(n, objData.normals)] : [0, 0, 0]));
             arrays.a_color.data.push(color[0], color[1], color[2], 1);

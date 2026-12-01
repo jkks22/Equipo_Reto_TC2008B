@@ -32,7 +32,7 @@ export class V3 {
     static normalize(v: Vec3, dest?: Vec3): Vec3 {
         dest = dest || new Float32Array(3);
         const len = V3.length(v);
-        // Un vector de longitud 0 se queda en 0 para no dividir entre cero
+        // si la longitud es 0 regresa un vector en 0
         const inv = len > 0.00001 ? 1 / len : 0;
         dest[X] = v[X] * inv;
         dest[Y] = v[Y] * inv;
@@ -46,7 +46,7 @@ export class V3 {
 
     static cross(u: Vec3, v: Vec3, dest?: Vec3): Vec3 {
         dest = dest || new Float32Array(3);
-        // Temporales por si dest es el mismo arreglo que u o v
+        // calcula el resultado antes de escribirlo en dest
         const x = u[Y] * v[Z] - u[Z] * v[Y];
         const y = u[Z] * v[X] - u[X] * v[Z];
         const z = u[X] * v[Y] - u[Y] * v[X];
@@ -141,7 +141,7 @@ export class M4 {
 
         // The matrices are oriented transposed,
         // so the multiplication must be adjusted accordingly
-        // (column-major: el resultado es a * b en notación matemática)
+        // regresa el producto a * b
         return new Float32Array([
             b00 * a00 + b01 * a10 + b02 * a20 + b03 * a30,
             b00 * a01 + b01 * a11 + b02 * a21 + b03 * a31,
