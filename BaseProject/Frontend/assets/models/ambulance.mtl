@@ -1,0 +1,343 @@
+newmtl c000
+Kd 0.6875 0.6875 0.6875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c001
+Kd 0.875 0.875 0.875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c002
+Kd 0.625 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c003
+Kd 0.1875 0.125 0.1875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c004
+Kd 0.1875 0.125 0.125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c005
+Kd 0.0625 0.0625 0.0625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c006
+Kd 0.75 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c007
+Kd 0.8125 0.8125 0.8125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c008
+Kd 0.8125 0.75 0.75
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c009
+Kd 0.125 0.125 0.125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c010
+Kd 0.9375 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c011
+Kd 0.5625 0.625 0.6875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c012
+Kd 0.625 0.625 0.6875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c013
+Kd 0.0 0.5625 0.5625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c014
+Kd 0.6875 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c015
+Kd 0.9375 0.9375 0.9375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c016
+Kd 0.3125 0.25 0.3125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c017
+Kd 0.8125 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c018
+Kd 0.375 0.3125 0.3125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c019
+Kd 1.0 0.875 0.625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c020
+Kd 0.875 0.5 0.0625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c021
+Kd 1.0 0.625 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c022
+Kd 1.0 0.4375 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c023
+Kd 0.25 0.1875 0.25
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c024
+Kd 0.9375 0.6875 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c025
+Kd 0.9375 0.625 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c026
+Kd 1.0 0.6875 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c027
+Kd 1.0 0.5625 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c028
+Kd 0.875 0.5625 0.0625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c029
+Kd 1.0 0.875 0.5625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c030
+Kd 1.0 0.1875 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c031
+Kd 0.4375 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c032
+Kd 0.375 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c033
+Kd 0.5625 0.0 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c034
+Kd 0.0 0.5625 0.5
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c035
+Kd 0.125 0.25 0.4375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c036
+Kd 0.1875 0.25 0.4375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c037
+Kd 1.0 1.0 1.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c038
+Kd 0.125 0.0625 0.125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c039
+Kd 0.125 0.0625 0.0625
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c040
+Kd 0.3125 0.1875 0.25
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c041
+Kd 0.5 0.375 0.4375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c042
+Kd 1.0 0.3125 0.0
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c043
+Kd 1.0 0.9375 0.75
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c044
+Kd 0.0 0.625 0.4375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c045
+Kd 0.6875 0.75 0.875
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c046
+Kd 0.5 0.625 0.8125
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c047
+Kd 0.4375 0.3125 0.375
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl c048
+Kd 0.3125 0.25 0.25
+Ka 0 0 0
+Ks 0 0 0
+d 1
+illum 1
+
