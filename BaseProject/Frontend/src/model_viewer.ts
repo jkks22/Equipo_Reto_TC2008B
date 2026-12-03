@@ -38,10 +38,12 @@ import oxxoMtl from '../assets/models/oxxo.mtl?raw';
 import wheelObj from '../assets/models/wheel.obj?raw';
 import stoplightObj from '../assets/models/stoplight_1.obj?raw';
 import stoplightMtl from '../assets/models/stoplight_1.mtl?raw';
-import roadObj from '../assets/models/road-square.obj?raw';
+import streetAtlasUrl from '../assets/models/Textures/street_atlas.png';
 import cubeObj from '../assets/models/cube_normals.obj?raw';
 import sphereObj from '../assets/models/sphere_flat.obj?raw';
-import roadTextureUrl from '../assets/models/Textures/colormap.png';
+import { buildFloorTexture, floorArrays } from './street_floor.ts';
+import vsTextureGLSL from '../assets/shaders/vs_multi_lights_texture.glsl?raw';
+import fsTextureGLSL from '../assets/shaders/fs_multi_lights_texture.glsl?raw';
 import cityTextureUrl from '../assets/models/commercial/Textures/colormap.png';
 import buildingA from '../assets/models/commercial/building-a.obj?raw';
 import buildingB from '../assets/models/commercial/building-b.obj?raw';
@@ -254,12 +256,14 @@ class ModelViewerScene extends Scene {
     oxxoScale = 1;
     // ms desde la ultima respuesta del servidor y si hay una peticion en curso
     stepClock = 0;
+    floorTexture!: WebGLTexture;
     waiting = false;
     time = 0;
 
-    constructor(gl: WebGL2RenderingContext, roadPixels: ImageData, cityPixels: ImageData) {
+    constructor(gl: WebGL2RenderingContext, streetAtlas: HTMLImageElement, cityPixels: ImageData) {
         super(gl, {
             phong: { vs: vsPhongGLSL, fs: fsPhongGLSL },
+            ground: { vs: vsTextureGLSL, fs: fsTextureGLSL },
             flat: { vs: vsFlatGLSL, fs: fsFlatGLSL },
         });
 
@@ -267,7 +271,6 @@ class ModelViewerScene extends Scene {
         // declaracion de ia: se uso ia para verificar que cada modelo obj y mtl carga y se ve bien en la escena
         // y para optimizar su carga: los colores de textura se guardan en los vertices al cargar,
         // el semaforo se separa por material y las matrices de normales de los objetos fijos se calculan una vez
-        const road = loadModel(roadObj);
         // un modelo de auto por color, cambiando solo el color de la carroceria
         const cars = CAR_COLORS.map(kd =>
             loadModel(carObj, carMtl.replace(/(newmtl CarBodyMat[\s\S]*?\nKd )[^\n]*/, (_, head) => head + kd)));
@@ -280,7 +283,6 @@ class ModelViewerScene extends Scene {
         this.oxxoScale = BUILDING_SIZE / baseSize(oxxo);
 
         // los modelos con textura toman el color de la textura en cada vertice
-        this.addObject('road', 'phong', withColors(road, textureColors(road, roadPixels)), white);
         cars.forEach((c, i) => this.addObject(`car${i}`, 'phong', c, white));
         this.addObject('ambulance', 'phong', ambulance, white);
         this.addObject('wheel', 'phong', withColors(wheel, solidColors(wheel, [0.12, 0.12, 0.12])), white);
@@ -309,6 +311,14 @@ class ModelViewerScene extends Scene {
 
         const { width, height } = this.loadMap(mapString);
 
+        // el piso es un solo plano con la textura de la calle armada segun el mapa
+        const mapLines = mapString.split('\n').map(l => l.trim()).filter(l => l !== '');
+        this.floorTexture = twgl.createTexture(gl, {
+            src: buildFloorTexture(mapLines, streetAtlas),
+            min: gl.LINEAR_MIPMAP_LINEAR, mag: gl.LINEAR, wrap: gl.CLAMP_TO_EDGE, auto: true,
+        });
+        this.addObject('floor', 'ground', floorArrays(width, height), white);
+
         this.camera = new Camera3D(0, 45, 0.5, 0.9, [0, 0, 10], [width / 2, 0, height / 2]);
         this.camera.setupControls();
     }
@@ -329,10 +339,8 @@ class ModelViewerScene extends Scene {
                 const x = c, z = height - r - 1;
                 if (ch in DIRS) {
                     this.roads.set(this.key(x, z), DIRS[ch]);
-                    this.statics.push({ name: 'road', world: M4.translation(V3.create(x, 0, z)) });
                 } else if (ch === 'S' || ch === 's') {
                     lightCells.push({ x, z, ch });
-                    this.statics.push({ name: 'road', world: M4.translation(V3.create(x, 0, z)) });
                 } else if (ch === '#') {
                     buildingCells.push([x, z]);
                 } else if (ch === 'D') {
@@ -458,6 +466,21 @@ class ModelViewerScene extends Scene {
         });
     }
 
+    // piso con su textura, sin brillo especular para que el asfalto no parezca mojado
+    drawFloor(vp: Mat4): void {
+        const w = M4.identity();
+        this.drawObject('floor', {
+            u_world: w,
+            u_worldViewProjection: M4.multiply(vp, w),
+            u_worldInverseTransform: w,
+            u_ambientColor: WHITE,
+            u_diffuseColor: WHITE,
+            u_specularColor: [0.05, 0.05, 0.05, 1],
+            u_shininess: 20,
+            u_texture: this.floorTexture,
+        });
+    }
+
     drawFlat(name: string, vp: Mat4, w: Mat4, color: Color): void {
         this.drawObject(name, { u_transforms: M4.multiply(vp, w), u_color: color });
     }
@@ -507,7 +530,8 @@ class ModelViewerScene extends Scene {
             lightSpeculars = lightSpeculars.concat(...light.specular);
         }
 
-        const program = this.getProgram('phong');
+        for (const name of ['phong', 'ground']) {
+        const program = this.getProgram(name);
         this.gl.useProgram(program.program);
         twgl.setUniforms(program, {
             u_viewWorldPosition: this.camera.posArray,
@@ -520,6 +544,7 @@ class ModelViewerScene extends Scene {
             u_linear: s.linear,
             u_quadratic: s.quadratic,
         });
+        }
     }
 
     // dibuja el cuerpo del semaforo y sus micas, la del estado actual encendida
@@ -564,6 +589,7 @@ class ModelViewerScene extends Scene {
         const vp = this.camera.setupViewProjection(gl);
         this.setLightUniforms();
 
+        this.drawFloor(vp);
         for (const s of this.statics) {
             if (s.flat) {
                 this.drawFlat(s.name, vp, s.world, DESTINATION);
@@ -637,10 +663,13 @@ async function main(): Promise<void> {
     if (!gl) throw new Error('WebGL2 is not supported by this browser');
 
     // los colores de las texturas se leen antes de crear los modelos
-    const [roadPixels, cityPixels] = await Promise.all([loadPixels(roadTextureUrl), loadPixels(cityTextureUrl)]);
+    const streetAtlas = new Image();
+    streetAtlas.src = streetAtlasUrl;
+    await streetAtlas.decode();
+    const cityPixels = await loadPixels(cityTextureUrl);
     // crea el modelo de mesa antes de pedir sus steps
     await initAgentsModel();
-    const scene = new ModelViewerScene(gl, roadPixels, cityPixels);
+    const scene = new ModelViewerScene(gl, streetAtlas, cityPixels);
     scene.setupUI();
     scene.draw(0);
 }
