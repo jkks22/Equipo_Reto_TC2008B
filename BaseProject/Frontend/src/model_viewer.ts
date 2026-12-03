@@ -1,12 +1,12 @@
 /*
- * visor de modelos: dibuja el mapa 2025 con los modelos 3d, sin el servidor de mesa
+ * visor de la ciudad: dibuja el mapa 2026 con los modelos 3d y los autos, ambulancias y semaforos del servidor de mesa
  *
  * - calles: road-square de kenney
  * - edificios: modelos de kenney city kit commercial y low-poly-building, uno por celda, y un oxxo junto a cada destino
  * - semaforos: stoplight_1, su mica verde o roja se enciende segun su estado
- * - autos de muestra: car-2024-301 con 4 ruedas que giran con matrices
+ * - autos: car-2024-301 con 4 ruedas que giran con matrices, se mueven entre las celdas que manda el servidor
  * - ambulancia: modelo ambulance con una torreta roja y azul que parpadea
- * - iluminacion phong: luz ambiental y 3 luces puntuales con atenuacion, como 06_light_textures del profesor
+ * - iluminacion phong de noche: luz ambiental baja, y cada semaforo y cada torreta de ambulancia es una luz puntual con atenuacion
  */
 
 'use strict';
@@ -19,13 +19,14 @@ import { type Color } from '../libs/color.ts';
 import { Camera3D } from '../libs/camera3d.ts';
 import { Light3D } from '../libs/light3d.ts';
 import { ObjLoader, type ObjArrays } from '../libs/obj_loader.ts';
+import { agent_server_uri, initAgentsModel } from '../libs/api_connection.ts';
 
 import vsPhongGLSL from '../assets/shaders/vs_multi_lights_attenuation.glsl?raw';
 import fsPhongGLSL from '../assets/shaders/fs_multi_lights_attenuation.glsl?raw';
 import vsFlatGLSL from '../assets/shaders/vs_flat.glsl?raw';
 import fsFlatGLSL from '../assets/shaders/fs_flat.glsl?raw';
 
-import mapString from '../assets/maps/2025_base.txt?raw';
+import mapString from '../assets/maps/2026_base.txt?raw';
 import carObj from '../assets/models/car-2024-301.obj?raw';
 import carMtl from '../assets/models/car-2024-301.mtl?raw';
 import ambulanceObj from '../assets/models/ambulance.obj?raw';
@@ -84,8 +85,9 @@ const CAR_COLORS = ['0.8 0.04 0.09', '0.1 0.3 0.85', '0.1 0.6 0.25', '0.95 0.75 
     '0.95 0.95 0.95', '0.95 0.45 0.05', '0.5 0.15 0.7'];
 
 const WHITE: Color = [1, 1, 1, 1];
-const SKY: Color = [0.55, 0.7, 0.85, 1];
-const DESTINATION: Color = [0.2, 0.75, 0.35, 1];
+// cielo de noche y destinos con poco brillo para que resalten las luces
+const SKY: Color = [0.02, 0.03, 0.08, 1];
+const DESTINATION: Color = [0.08, 0.3, 0.14, 1];
 
 // escala del semaforo y de sus micas sobre su propio centro para que se vean de lejos
 const STOPLIGHT_SCALE = 0.8;
@@ -95,12 +97,14 @@ const LENS_OFF = 0.2;
 // en el modelo las micas quedan dentro de la caja, que va de z -0.046 a 0.132,
 // asi que se dibujan al frente de la visera y tambien en la parte de atras
 const LENS_FRONT_Z = 0.14;
+// la luz puntual del semaforo queda delante de las micas, en coordenadas del modelo
+const LENS_LIGHT_Z = 0.45;
 const LENS_BACK_Z = -0.06;
 
 // posicion de las luces de la torreta sobre el techo
 const SIRENS: [number, number, number][] = [[1.2, 5.05, 1.9], [1.2, 5.05, -1.9]];
-// la ambulancia va 1.6 veces mas rapido que los autos
-const AMBULANCE_SPEEDUP = 1.6;
+// maximo de ambulancias del slider, cada una tiene 2 luces puntuales
+const MAX_AMBULANCES = 4;
 
 // multiplica las matrices de izquierda a derecha
 function world(...mats: Mat4[]): Mat4 {
@@ -110,6 +114,11 @@ function world(...mats: Mat4[]): Mat4 {
 // angulo en y para que el modelo apunte en la direccion dx, dz
 function yaw(d: Vec2): number {
     return Math.atan2(-d[1], d[0]);
+}
+
+// angulo que va de a hacia b por el lado mas corto, u va de 0 a 1
+function lerpAngle(a: number, b: number, u: number): number {
+    return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u;
 }
 
 function loadModel(obj: string, mtl?: string): ObjArrays {
@@ -178,6 +187,11 @@ function trianglesWithColor(arrays: ObjArrays, kd: number[]): ObjArrays {
     return out;
 }
 
+// aplica una matriz de mundo a un punto
+function transformPoint(m: Mat4, p: number[]): number[] {
+    return [0, 1, 2].map(i => m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]);
+}
+
 // centro de los vertices de un modelo
 function center(arrays: ObjArrays): number[] {
     const p = arrays.a_position.data, s = [0, 0, 0];
@@ -197,32 +211,28 @@ function baseSize(arrays: ObjArrays): number {
 }
 
 // world es la matriz del semaforo
-interface Light { x: number; z: number; dir: Vec2; green: boolean; period: number; world: Mat4; }
+interface Light { x: number; z: number; dir: Vec2; green: boolean; world: Mat4; light: Light3D; }
 // mica del semaforo: nombre del objeto, color encendido y centro en el modelo
 interface Lens { name: string; color: Color; center: number[]; }
-// ambulance indica si el auto es la ambulancia
-// yieldSide guarda hacia que lado se movio el auto para dejar pasar a la ambulancia
+// vehiculo del servidor: va de la celda from a la celda to durante un step, girando de yawFrom a yawTo
+// last es donde se dibujo en el cuadro anterior, para girar las ruedas segun lo que avanzo
 // color es el indice del color de su carroceria
-interface Car { cell: Vec2; dir: Vec2; start: Vec2; progress: number; spin: number; ambulance?: boolean; yieldSide?: Vec2; color?: number; }
+interface Car { from: Vec2; to: Vec2; yawFrom: number; yawTo: number; spin: number; ambulance: boolean; color: number; last?: Vec2; }
 
 class ModelViewerScene extends Scene {
     settings = {
-        carSpeed: 1.5, lightStepMs: 500, paused: false,
-        // colores de las luces, con los nombres de 06_light_textures del profesor
-        ambientColor: [0.3, 0.3, 0.3, 1.0],
-        lightColor1: [1.0, 1.0, 1.0, 1.0],
-        lightColor2: [1.0, 1.0, 1.0, 1.0],
-        lightColor3: [1.0, 1.0, 1.0, 1.0],
+        lightStepMs: 500, paused: false,
+        // maximo de ambulancias que el servidor deja entrar, de 0 a 4
+        ambulances: 2,
+        // luz ambiental de noche, con el nombre de 06_light_textures del profesor
+        ambientColor: [0.12, 0.12, 0.18, 1.0],
+        // fuerza de la luz de los semaforos y de las torretas
+        stoplightIntensity: 1.5,
+        sirenIntensity: 1.5,
         // atenuacion 1 / (constant + linear d + quadratic d^2)
         constant: 1.0,
-        linear: 0.03,
-        quadratic: 0.003,
-    };
-    // posicion y color de las 3 luces sobre la ciudad
-    lightInfo = {
-        'light1': { id: 1, position: [9, 14, 9], color: this.settings.lightColor1 },
-        'light2': { id: 2, position: [27, 14, 26], color: this.settings.lightColor2 },
-        'light3': { id: 3, position: [27, 14, 9], color: this.settings.lightColor3 },
+        linear: 0.7,
+        quadratic: 1.8,
     };
     camera: Camera3D;
     // objetos fijos con su matriz de mundo y la matriz para sus normales
@@ -233,12 +243,18 @@ class ModelViewerScene extends Scene {
     signals: Light[] = [];
     // semaforo de cada celda "x,z"
     lightAt = new Map<string, Light>();
-    cars: Car[] = [];
+    // vehiculos por id del agente de mesa
+    cars = new Map<string, Car>();
+    // dos luces de torreta por cada ambulancia posible
+    sirenLamps: Light3D[][] = [];
+    // contadores de autos que manda el servidor
+    counters = { autosGenerados: 0, autosLlegados: 0, autosCirculando: 0 };
     // escala de cada modelo de edificio para que quepa en su celda
     buildingScale: number[] = [];
     oxxoScale = 1;
-    step = 0;
-    lightClock = 0;
+    // ms desde la ultima respuesta del servidor y si hay una peticion en curso
+    stepClock = 0;
+    waiting = false;
     time = 0;
 
     constructor(gl: WebGL2RenderingContext, roadPixels: ImageData, cityPixels: ImageData) {
@@ -248,6 +264,9 @@ class ModelViewerScene extends Scene {
         });
 
         const white = WHITE;
+        // declaracion de ia: se uso ia para verificar que cada modelo obj y mtl carga y se ve bien en la escena
+        // y para optimizar su carga: los colores de textura se guardan en los vertices al cargar,
+        // el semaforo se separa por material y las matrices de normales de los objetos fijos se calculan una vez
         const road = loadModel(roadObj);
         // un modelo de auto por color, cambiando solo el color de la carroceria
         const cars = CAR_COLORS.map(kd =>
@@ -287,10 +306,6 @@ class ModelViewerScene extends Scene {
         };
         this.addObject('sphere', 'flat', loadModel(sphereObj), white);
         this.addObject('destination', 'flat', loadModel(cubeObj), white);
-
-        for (const [name, info] of Object.entries(this.lightInfo)) {
-            this.addLight(name, new Light3D(info.id, info.position, this.settings.ambientColor as Color, info.color as Color, info.color as Color));
-        }
 
         const { width, height } = this.loadMap(mapString);
 
@@ -342,8 +357,12 @@ class ModelViewerScene extends Scene {
                 M4.translation(V3.create(x, 0, z)),
                 M4.rotationY(yaw(dir) - Math.PI / 2),
                 M4.scale(V3.create(STOPLIGHT_SCALE, STOPLIGHT_SCALE, STOPLIGHT_SCALE)));
-            // S cambia cada 15 steps y empieza en rojo, s cada 7 y empieza en verde
-            const light: Light = { x, z, dir, green: ch === 's', period: ch === 'S' ? 15 : 7, world: w };
+            // el estado lo manda el servidor, s empieza en verde y S en rojo
+            // luz puntual delante de las micas, su color cambia con el estado del semaforo
+            const c = this.lenses.amber.center;
+            const lamp = new Light3D(this.signals.length, transformPoint(w, [c[0], c[1], LENS_LIGHT_Z]), WHITE, WHITE, WHITE);
+            this.addLight(`stoplight${this.signals.length}`, lamp);
+            const light: Light = { x, z, dir, green: ch === 's', world: w, light: lamp };
             this.signals.push(light);
             this.lightAt.set(this.key(x, z), light);
             this.statics.push({ name: 'stoplight', world: w });
@@ -374,147 +393,55 @@ class ModelViewerScene extends Scene {
                 M4.scale(V3.create(s, s, s))) });
         }
 
-        // dos ambulancias: esquina superior izquierda y esquina inferior derecha
-        const corners: Vec2[] = [[0, height - 1], [width - 1, 0]];
-        const cornerKeys = corners.map(c => this.key(...c));
-
-        // un auto de muestra cada 40 celdas de calle, sin usar las celdas de las ambulancias
-        [...this.roads.entries()].filter(([k], i) => i % 40 === 0 && !cornerKeys.includes(k)).forEach(([k, dir], n) => {
-            const [x, z] = k.split(',').map(Number);
-            this.cars.push({ cell: [x, z], dir, start: [x, z], progress: 0, spin: 0, color: n % CAR_COLORS.length });
-        });
-
-        for (const corner of corners) {
-            const cornerDir = this.roads.get(this.key(...corner));
-            if (cornerDir) {
-                this.cars.push({ cell: corner, dir: cornerDir, start: corner, progress: 0, spin: 0, ambulance: true });
-            }
+        // cada luz de la torreta es tambien una luz puntual, apagada mientras no haya ambulancia
+        for (let n = 0; n < MAX_AMBULANCES; n++) {
+            this.sirenLamps.push(SIRENS.map((_, i) => {
+                const lamp = new Light3D(100 + i, [0, 0, 0], WHITE, WHITE, WHITE);
+                this.addLight(`siren${n}_${i}`, lamp);
+                return lamp;
+            }));
         }
 
         return { width, height };
     }
 
-    // posicion actual de un vehiculo en el mapa
-    position(car: Car): Vec2 {
-        return [car.cell[0] + car.dir[0] * car.progress, car.cell[1] + car.dir[1] * car.progress];
-    }
-
-    // regresa true si algun auto, sin contar la ambulancia, esta a menos de 0.9 de p
-    carNear(p: Vec2, except: Car): boolean {
-        return this.cars.some(c => {
-            if (c === except || c.ambulance) return false;
-            const q = this.position(c);
-            return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.9;
-        });
-    }
-
-    // regresa true si avanzar dejaria al auto a menos de 0.9 de un vehiculo que va adelante en su mismo sentido
-    vehicleAhead(car: Car, dist: number): boolean {
-        const p = this.position(car);
-        const np: Vec2 = [p[0] + car.dir[0] * dist, p[1] + car.dir[1] * dist];
-        return this.cars.some(c => {
-            if (c === car || c.dir[0] !== car.dir[0] || c.dir[1] !== car.dir[1]) return false;
-            const q = this.position(c);
-            const ahead = (q[0] - p[0]) * car.dir[0] + (q[1] - p[1]) * car.dir[1] > 0;
-            return ahead && Math.hypot(q[0] - np[0], q[1] - np[1]) < 0.9;
-        });
-    }
-
-    // si la ambulancia viene hasta 3 celdas detras en su carril, el auto se pasa al carril de al lado
-    // y cuando la ambulancia ya paso regresa a su carril original
-    yieldToAmbulance(car: Car, ambulances: Car[]): void {
-        const sameDir = (d: Vec2) => d[0] === car.dir[0] && d[1] === car.dir[1];
-        const behind = (cell: Vec2) => ambulances.some(a => sameDir(a.dir) && [1, 2, 3].some(k =>
-            a.cell[0] === cell[0] - car.dir[0] * k && a.cell[1] === cell[1] - car.dir[1] * k));
-
-        if (!car.yieldSide) {
-            if (!behind(car.cell)) return;
-            for (const side of [[car.dir[1], car.dir[0]], [-car.dir[1], -car.dir[0]]] as Vec2[]) {
-                const lane: Vec2 = [car.cell[0] + side[0], car.cell[1] + side[1]];
-                const laneDir = this.roads.get(this.key(...lane));
-                if (laneDir && sameDir(laneDir) && !this.carNear(this.position({ ...car, cell: lane }), car)) {
-                    car.cell = lane;
-                    car.yieldSide = side;
-                    return;
-                }
-            }
+    // avanza un step en el servidor y lee los contadores, los semaforos y los vehiculos
+    async updateFromServer(): Promise<void> {
+        const update = await fetch(`${agent_server_uri}update?ambulancias=${this.settings.ambulances}`);
+        // si el servidor se prendio despues que el visor todavia no tiene modelo, asi que se crea
+        if (!update.ok) {
+            await initAgentsModel();
             return;
         }
+        const { autosGenerados, autosLlegados, autosCirculando } = await update.json();
+        Object.assign(this.counters, { autosGenerados, autosLlegados, autosCirculando });
+        const [agents, lights] = await Promise.all(
+            ['getAgents', 'getLights'].map(route => fetch(agent_server_uri + route).then(r => r.json())));
 
-        const lane: Vec2 = [car.cell[0] - car.yieldSide[0], car.cell[1] - car.yieldSide[1]];
-        const laneDir = this.roads.get(this.key(...lane));
-        if (!laneDir || !sameDir(laneDir)) {
-            car.yieldSide = undefined;
-            return;
+        for (const { x, z, state } of lights.lights) {
+            const light = this.lightAt.get(this.key(x, z));
+            if (light) light.green = state;
         }
-        const back = this.position({ ...car, cell: lane });
-        const ambulanceNear = ambulances.some(c => {
-            const a = this.position(c);
-            return Math.hypot(a[0] - back[0], a[1] - back[1]) < 0.9;
-        });
-        if (behind(lane) || ambulanceNear || this.carNear(back, car)) return;
-        car.cell = lane;
-        car.yieldSide = undefined;
-    }
 
-    // avanza los autos celda por celda; si se acaba la calle regresan a su inicio
-    moveCars(dt: number): void {
-        const ambulances = this.cars.filter(c => c.ambulance);
-        for (const car of this.cars) {
-            if (!car.ambulance) this.yieldToAmbulance(car, ambulances);
-
-            // distancia que avanza en este cuadro, mayor si es la ambulancia
-            const dist = this.settings.carSpeed * dt * (car.ambulance ? AMBULANCE_SPEEDUP : 1);
-
-            // sin calle adelante solo regresa a su inicio si no hay otro vehiculo ahi
-            if (!this.roads.has(this.key(car.cell[0] + car.dir[0], car.cell[1] + car.dir[1])) && car.progress < 0.15) {
-                const startBusy = this.cars.some(c => {
-                    const q = this.position(c);
-                    return c !== car && Math.hypot(q[0] - car.start[0], q[1] - car.start[1]) < 0.9;
-                });
-                if (startBusy) continue;
+        // cada vehiculo sale de donde estaba y va a su nueva celda; los nuevos aparecen mirando hacia su calle
+        const seen = new Set<string>();
+        for (const a of agents.positions) {
+            const to: Vec2 = [a.x, a.z];
+            const car = this.cars.get(a.id);
+            seen.add(a.id);
+            if (!car) {
+                const angle = yaw(this.roads.get(this.key(...to)) ?? [1, 0]);
+                this.cars.set(a.id, { from: to, to, yawFrom: angle, yawTo: angle, spin: 0, ambulance: a.ambulance, color: Number(a.id) % CAR_COLORS.length });
+                continue;
             }
-
-            if (!car.ambulance) {
-                // el auto espera antes de un semaforo en rojo, salvo si ya iba entrando
-                const light = this.lightAt.get(this.key(car.cell[0] + car.dir[0], car.cell[1] + car.dir[1]));
-                if (light && !light.green && car.progress < 0.15) continue;
-                // el auto espera si alcanzaria al vehiculo de adelante
-                if (this.vehicleAhead(car, dist)) continue;
-            }
-
-            // la ambulancia espera si avanzar la pondria encima de un auto o de la otra ambulancia
-            if (car.ambulance) {
-                const p = this.position(car);
-                if (this.carNear([p[0] + car.dir[0] * dist, p[1] + car.dir[1] * dist], car) || this.vehicleAhead(car, dist)) continue;
-            }
-
-            car.progress += dist;
-            // gira las ruedas segun la distancia recorrida
-            car.spin -= dist / (WHEEL_SCALE * CAR_SCALE);
-            while (car.progress >= 1) {
-                car.progress -= 1;
-                const next: Vec2 = [car.cell[0] + car.dir[0], car.cell[1] + car.dir[1]];
-                const nextDir = this.roads.get(this.key(...next));
-                if (nextDir) {
-                    car.cell = next;
-                    car.dir = nextDir;
-                } else {
-                    car.cell = [...car.start];
-                    car.dir = this.roads.get(this.key(...car.start))!;
-                }
-            }
+            car.from = car.to;
+            car.to = to;
+            car.yawFrom = car.yawTo;
+            if (to[0] !== car.from[0] || to[1] !== car.from[1]) car.yawTo = yaw([to[0] - car.from[0], to[1] - car.from[1]]);
         }
-    }
-
-    updateLights(dt: number): void {
-        this.lightClock += dt * 1000;
-        while (this.lightClock >= this.settings.lightStepMs) {
-            this.lightClock -= this.settings.lightStepMs;
-            this.step++;
-            for (const light of this.signals) {
-                if (this.step % light.period === 0) light.green = !light.green;
-            }
+        // los que ya llegaron a su destino salen del mapa
+        for (const id of this.cars.keys()) {
+            if (!seen.has(id)) this.cars.delete(id);
         }
     }
 
@@ -536,8 +463,43 @@ class ModelViewerScene extends Scene {
     }
 
     // datos de las luces que comparten todos los modelos, como en 06_light_textures del profesor
+    // matriz de mundo de un vehiculo segun su celda, su avance y su direccion
+    // se dibuja entre su celda anterior y la actual segun lo que va del step,
+    // y gira en la primera mitad del step para que un cambio de carril se vea en diagonal
+    carWorld(car: Car): Mat4 {
+        const u = Math.min(1, this.stepClock / this.settings.lightStepMs);
+        const x = car.from[0] + (car.to[0] - car.from[0]) * u;
+        const z = car.from[1] + (car.to[1] - car.from[1]) * u;
+        return world(
+            M4.translation(V3.create(x, 0.02, z)),
+            M4.rotationY(lerpAngle(car.yawFrom, car.yawTo, Math.min(1, u * 2))),
+            M4.scale(V3.create(CAR_SCALE, CAR_SCALE, CAR_SCALE)));
+    }
+
+    // color de cada luz de la torreta: alterna rojo y azul 4 veces por segundo
+    sirenColor(i: number): Color {
+        return (i === 0) === (Math.floor(this.time * 4) % 2 === 0) ? RED : BLUE;
+    }
+
     setLightUniforms(): void {
         const s = this.settings;
+        const scaled = (c: Color, k: number): Color => [c[0] * k, c[1] * k, c[2] * k, 1];
+        // cada semaforo alumbra de verde o de rojo segun su estado
+        for (const signal of this.signals) {
+            signal.light.setColor(scaled(signal.green ? this.lenses.green.color : this.lenses.red.color, s.stoplightIntensity));
+        }
+        // las luces de la torreta siguen a cada ambulancia, las que sobran se apagan
+        const ambulances = [...this.cars.values()].filter(c => c.ambulance);
+        this.sirenLamps.forEach((lamps, n) => {
+            const car = ambulances[n];
+            const w = car && this.carWorld(car);
+            lamps.forEach((lamp, i) => {
+                if (!car) return lamp.setColor([0, 0, 0, 1]);
+                const [x, y, z] = transformPoint(w, SIRENS[i]);
+                lamp.position = { x, y, z };
+                lamp.setColor(scaled(this.sirenColor(i), s.sirenIntensity));
+            });
+        });
         let lightPositions: number[] = [], lightDiffuses: number[] = [], lightSpeculars: number[] = [];
         for (const [, light] of this.allLights) {
             lightPositions = lightPositions.concat(...light.posArray);
@@ -550,6 +512,7 @@ class ModelViewerScene extends Scene {
         twgl.setUniforms(program, {
             u_viewWorldPosition: this.camera.posArray,
             u_ambientLight: s.ambientColor,
+            u_numLights: this.allLights.size,
             u_lightWorldPosition: lightPositions,
             u_diffuseLight: lightDiffuses,
             u_specularLight: lightSpeculars,
@@ -585,14 +548,18 @@ class ModelViewerScene extends Scene {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST);
 
+        // pide el siguiente step al servidor cuando termina la animacion del actual
         if (!this.settings.paused) {
-            this.moveCars(dt);
-            this.updateLights(dt);
             this.time += dt;
+            this.stepClock += dt * 1000;
+            if (this.stepClock >= this.settings.lightStepMs && !this.waiting) {
+                this.waiting = true;
+                this.updateFromServer().catch(console.log).finally(() => {
+                    this.waiting = false;
+                    this.stepClock = 0;
+                });
+            }
         }
-        // alterna rojo y azul en la torreta 4 veces por segundo
-        const sirenPhase = Math.floor(this.time * 4) % 2 === 0;
-
         this.camera.checkKeys();
         const vp = this.camera.setupViewProjection(gl);
         this.setLightUniforms();
@@ -609,20 +576,14 @@ class ModelViewerScene extends Scene {
 
         for (const signal of this.signals) this.drawStoplight(signal, vp);
 
-        // una esfera en la posicion de cada luz, como en el ejemplo del profesor
-        for (const [, light] of this.allLights) {
-            this.drawFlat('sphere', vp, world(M4.translation(light.posArray), M4.scale(V3.create(0.3, 0.3, 0.3))), light.specular);
-        }
-
-        for (const car of this.cars) {
-            const x = car.cell[0] + car.dir[0] * car.progress;
-            const z = car.cell[1] + car.dir[1] * car.progress;
-            const carWorld = world(
-                M4.translation(V3.create(x, 0.02, z)),
-                M4.rotationY(yaw(car.dir)),
-                M4.scale(V3.create(CAR_SCALE, CAR_SCALE, CAR_SCALE)));
+        for (const car of this.cars.values()) {
+            const carWorld = this.carWorld(car);
+            // gira las ruedas segun lo que avanzo desde el cuadro anterior
+            const p: Vec2 = [carWorld[12], carWorld[14]];
+            if (car.last) car.spin -= Math.hypot(p[0] - car.last[0], p[1] - car.last[1]) / (WHEEL_SCALE * CAR_SCALE);
+            car.last = p;
             // dibuja la ambulancia o un auto normal
-            this.drawPhong(car.ambulance ? 'ambulance' : `car${car.color ?? 0}`, vp, carWorld);
+            this.drawPhong(car.ambulance ? 'ambulance' : `car${car.color}`, vp, carWorld);
 
             // dibuja las dos luces de la torreta sobre la ambulancia
             if (car.ambulance) {
@@ -630,7 +591,7 @@ class ModelViewerScene extends Scene {
                     this.drawFlat('sphere', vp, world(
                         carWorld,
                         M4.translation(V3.create(sx, sy, sz)),
-                        M4.scale(V3.create(0.35, 0.35, 0.35))), (i === 0) === sirenPhase ? RED : BLUE);
+                        M4.scale(V3.create(0.35, 0.35, 0.35))), this.sirenColor(i));
                 });
             }
 
@@ -651,21 +612,21 @@ class ModelViewerScene extends Scene {
 
     setupUI(): void {
         const gui = new GUI();
-        gui.add(this.settings, 'carSpeed', 0, 5).name('autos (celdas/s)');
         gui.add(this.settings, 'lightStepMs', 100, 2000).name('ms por step');
         gui.add(this.settings, 'paused').name('pausa');
+        gui.add(this.settings, 'ambulances', 0, MAX_AMBULANCES, 1).name('ambulancias');
+        // contadores del modelo, solo se leen
+        const autos = gui.addFolder('autos');
+        autos.add(this.counters, 'autosGenerados').name('generados').listen().disable();
+        autos.add(this.counters, 'autosLlegados').name('llegados').listen().disable();
+        autos.add(this.counters, 'autosCirculando').name('circulando').listen().disable();
         const lights = gui.addFolder('luces');
         lights.addColor(this.settings, 'ambientColor');
-        for (const [name, light] of this.allLights) {
-            const folder = lights.addFolder(name);
-            folder.add(light.position, 'x', -10, 46);
-            folder.add(light.position, 'y', 0, 40);
-            folder.add(light.position, 'z', -10, 46);
-            folder.addColor(light, 'diffuse').onChange((c: Color) => { light.specular = c; });
-        }
+        lights.add(this.settings, 'stoplightIntensity', 0, 5).name('intensidad semaforos');
+        lights.add(this.settings, 'sirenIntensity', 0, 5).name('intensidad torretas');
         lights.add(this.settings, 'constant', 0, 2).decimals(2);
-        lights.add(this.settings, 'linear', 0, 0.2).decimals(3);
-        lights.add(this.settings, 'quadratic', 0, 0.02).decimals(4);
+        lights.add(this.settings, 'linear', 0, 2).decimals(3);
+        lights.add(this.settings, 'quadratic', 0, 5).decimals(3);
     }
 }
 
@@ -677,6 +638,8 @@ async function main(): Promise<void> {
 
     // los colores de las texturas se leen antes de crear los modelos
     const [roadPixels, cityPixels] = await Promise.all([loadPixels(roadTextureUrl), loadPixels(cityTextureUrl)]);
+    // crea el modelo de mesa antes de pedir sus steps
+    await initAgentsModel();
     const scene = new ModelViewerScene(gl, roadPixels, cityPixels);
     scene.setupUI();
     scene.draw(0);
