@@ -144,7 +144,6 @@ Una celda del mapa mide 1 × 1 en la escena.
 | `wheel.obj` | Escala 0.7 dentro del auto; 4 por auto |
 | `ambulance.obj` + `.mtl` | 0.8 de largo |
 | `stoplight_1.obj` + `.mtl` | Escala 0.8, unos 1.6 de alto |
-| `road-square.obj` | 1 × 1, una por celda de calle |
 | `building-a, b, c, d, f, g, h.obj` | Base de 0.95 de la celda |
 | `building-skyscraper-a, b, e.obj` | Base de 0.95 de la celda |
 | `low-poly-building.obj` y `oxxo.obj` + `.mtl` | Base de 0.95 de la celda |
@@ -156,5 +155,6 @@ El semáforo se separa por material al cargarse: el cuerpo se dibuja con Phong y
 ## Créditos
 
 - Código base: repositorio [TC2008B](https://github.com/gilecheverria/TC2008B) de Gilberto Echeverría Furió.
-- Calles y edificios: [City Kit (Roads)](https://www.kenney.nl/assets/city-kit-roads) y [City Kit (Commercial)](https://www.kenney.nl/assets/city-kit-commercial) de Kenney, licencia CC0.
+- Edificios: [City Kit (Commercial)](https://www.kenney.nl/assets/city-kit-commercial) de Kenney, licencia CC0.
+- Textura de la calle: [Road Avenue Street](https://sketchfab.com/3d-models/road--avenue--street-7f657c3eceb343ceaf5e542c50dab27a) de Mehdi Shahsavan, en Sketchfab, licencia CC BY 4.0.
 - [Ambulance redo](https://sketchfab.com/3d-models/ambulance-redo-275b86ce7cfc457f821ea4f90a265b26) de JohnnySix, [OXXO](https://sketchfab.com/3d-models/oxxo-d4ae1a4390af4df2aab37c8656f41892) de ForgotMyPassword y [Low poly building](https://sketchfab.com/3d-models/low-poly-building-a7ea9379362244319e13dc8b22c460c6) de Ahmed Galeb, en Sketchfab, licencia CC BY 4.0.
