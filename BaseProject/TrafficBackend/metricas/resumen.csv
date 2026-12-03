@@ -1,0 +1,18 @@
+Metrica,Valor
+CeldasTransitables,901
+MovimientosPosibles,1672
+EstrategiaDeLasGraficas,corta
+Corridas,10
+Steps,3000
+CorridasDetenidasPorFaltaDeEspacio,10
+AutosTotales,1417.8
+AutosLlegados,1204.0
+AutosEnMapa,213.8
+CeldaMasOcupada,"(1, 0)"
+FraccionDeStepsOcupada,0.997
+VehiculosQuePasaronUnSemaforo,22551
+PorcentajeDespuesDeSemaforo_carril,6.9
+PorcentajeDespuesDeSemaforo_derecha,19.8
+PorcentajeDespuesDeSemaforo_derecho,55.0
+PorcentajeDespuesDeSemaforo_destino,1.9
+PorcentajeDespuesDeSemaforo_izquierda,16.5
