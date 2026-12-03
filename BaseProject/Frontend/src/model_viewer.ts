@@ -1,7 +1,7 @@
 /*
  * visor de la ciudad: dibuja el mapa 2026 con los modelos 3d y los autos, ambulancias y semaforos del servidor de mesa
  *
- * - calles: road-square de kenney
+ * - calles: un plano con la textura que arma street_floor, con rayas segun el sentido de cada celda
  * - edificios: modelos de kenney city kit commercial y low-poly-building, uno por celda, y un oxxo junto a cada destino
  * - semaforos: stoplight_1, su mica verde o roja se enciende segun su estado
  * - autos: car-2024-301 con 4 ruedas que giran con matrices, se mueven entre las celdas que manda el servidor
