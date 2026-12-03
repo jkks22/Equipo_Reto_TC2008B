@@ -84,8 +84,77 @@ python metricas.py               # 10 corridas de 3000 steps con cada estrategia
 python metricas.py --help        # opciones: --Steps, --Corridas, --Semilla, --Estrategia
 ```
 
-Con los valores por defecto tarda unos 16 minutos.
+Con los valores por defecto tarda entre 15 y 30 minutos, según la computadora. Con las mismas semillas (0–9) los CSV salen idénticos en cada corrida.
+
+## Cómo funciona
+
+| Parte | Carpeta | Puerto |
+|---|---|---|
+| Modelo de agentes (Mesa + Flask) | `BaseProject/TrafficBackend` | 8585 |
+| Visor 3D (WebGL + Vite) | `BaseProject/Frontend` | 5173 |
+
+Al cargar la página, el visor llama a `/init` para crear el modelo. Después, cada "ms por step" (500 por defecto) llama a:
+
+| Endpoint | Qué hace |
+|---|---|
+| `/init` | Crea el modelo con el mapa 2026 |
+| `/update?ambulancias=N` | Avanza un step, recibe el máximo de ambulancias del slider (0–4) y devuelve `autosGenerados`, `autosLlegados` y `autosCirculando` |
+| `/getAgents` | Posición de cada vehículo y si es ambulancia |
+| `/getLights` | Estado de cada semáforo |
+
+El servidor guarda un solo modelo, así que dos pestañas abiertas avanzan la misma simulación.
+
+### Estructura del código
+
+| Archivo | Contenido |
+|---|---|
+| `TrafficBackend/city_server.py` | Servidor Flask con los endpoints |
+| `TrafficBackend/traffic_base/model.py` | `CityModel`: carga el mapa, construye el grafo de calles con networkx, genera vehículos y lleva los contadores. Constantes: `CADA` (cada cuántos steps entra un auto por esquina), `PESO` (costo de una celda ocupada en la estrategia `congestion`), `MAX_REINTENTOS` |
+| `TrafficBackend/traffic_base/agent.py` | `Car`, `Ambulance` (hereda de `Car`), `Traffic_Light`, `Destination`, `Obstacle`, `Road` |
+| `TrafficBackend/city_files/2026_base.txt` | Mapa 2026; `mapDictionary.json` describe cada carácter |
+| `TrafficBackend/metricas.py` | Corre el modelo sin visor y guarda CSV y gráficas en `TrafficBackend/metricas/` |
+| `Frontend/src/model_viewer.ts` | Visor: carga los modelos, dibuja la escena y consulta al servidor |
+| `Frontend/libs/` | `3d-lib.ts` y `obj_loader.ts` (completados por el equipo), `camera3d.ts`, `light3d.ts` y la escena con varios shaders, del repositorio del profesor |
+| `Frontend/assets/shaders/` | `vs/fs_multi_lights_attenuation.glsl` (Phong con varias luces y atenuación) y `vs/fs_flat.glsl` (color plano, para las micas y los destinos) |
+
+## Visor
+
+### Controles
+
+| Tecla | Acción |
+|---|---|
+| ← → ↑ ↓ | Girar la cámara alrededor del centro del mapa |
+| W A S D | Desplazar la cámara |
+| + / − | Acercar / alejar (zoom de 10 a 50) |
+
+La cámara empieza a una distancia de 45, con azimut de 0.5 rad y elevación de 0.9 rad; proyección en perspectiva de 60°, planos cercano 1 y lejano 200.
+
+En la interfaz (lil-gui):
+- **autos:** contadores de autos totales, llegados y en el mapa.
+- **luces:** color ambiental, intensidad de semáforos y torretas, y atenuación (constant, linear, quadratic).
+- Slider de ambulancias (0–4) y "ms por step".
+
+### Modelos 3D
+
+Una celda del mapa mide 1 × 1 en la escena.
+
+| Archivo | Tamaño en la escena |
+|---|---|
+| `car-2024-301.obj` + `.mtl` | 0.8 de largo; 7 colores de carrocería |
+| `wheel.obj` | Escala 0.7 dentro del auto; 4 por auto |
+| `ambulance.obj` + `.mtl` | 0.8 de largo |
+| `stoplight_1.obj` + `.mtl` | Escala 0.8, unos 1.6 de alto |
+| `road-square.obj` | 1 × 1, una por celda de calle |
+| `building-a, b, c, d, f, g, h.obj` | Base de 0.95 de la celda |
+| `building-skyscraper-a, b, e.obj` | Base de 0.95 de la celda |
+| `low-poly-building.obj` y `oxxo.obj` + `.mtl` | Base de 0.95 de la celda |
+| `cube_normals.obj` | 0.7 × 0.7 de base, una por destino |
+| `sphere_flat.obj` | Escala 0.35 dentro de la ambulancia; 2 luces de torreta |
+
+El semáforo se separa por material al cargarse: el cuerpo se dibuja con Phong y cada mica con el shader de color plano, agrandada 1.5 veces y dibujada al frente de la visera y por detrás para que se vea desde cualquier lado.
 
 ## Créditos
 
-Basado en el código del repositorio [TC2008B](https://github.com/gilecheverria/TC2008B) de Gilberto Echeverría Furió.
+- Código base: repositorio [TC2008B](https://github.com/gilecheverria/TC2008B) de Gilberto Echeverría Furió.
+- Calles y edificios: [City Kit (Roads)](https://www.kenney.nl/assets/city-kit-roads) y [City Kit (Commercial)](https://www.kenney.nl/assets/city-kit-commercial) de Kenney, licencia CC0.
+- [Ambulance redo](https://sketchfab.com/3d-models/ambulance-redo-275b86ce7cfc457f821ea4f90a265b26) de JohnnySix, [OXXO](https://sketchfab.com/3d-models/oxxo-d4ae1a4390af4df2aab37c8656f41892) de ForgotMyPassword y [Low poly building](https://sketchfab.com/3d-models/low-poly-building-a7ea9379362244319e13dc8b22c460c6) de Ahmed Galeb, en Sketchfab, licencia CC BY 4.0.
