@@ -87,8 +87,8 @@ const CAR_COLORS = ['0.8 0.04 0.09', '0.1 0.3 0.85', '0.1 0.6 0.25', '0.95 0.75 
     '0.95 0.95 0.95', '0.95 0.45 0.05', '0.5 0.15 0.7'];
 
 const WHITE: Color = [1, 1, 1, 1];
-// cielo de noche y destinos con poco brillo para que resalten las luces
-const SKY: Color = [0.02, 0.03, 0.08, 1];
+// cielo transparente: con alfa 0 el canvas no pinta fondo y se ve la imagen de estrellas que pone el css
+const SKY: Color = [0, 0, 0, 0];
 const DESTINATION: Color = [0.08, 0.3, 0.14, 1];
 
 // escala del semaforo y de sus micas sobre su propio centro para que se vean de lejos
@@ -569,7 +569,8 @@ class ModelViewerScene extends Scene {
         const { gl } = this;
         const dt = Math.min(deltaTime, 100) / 1000;
 
-        gl.clearColor(SKY[0], SKY[1], SKY[2], 1);
+        // limpia cada cuadro con el cielo transparente, asi solo se dibuja la ciudad encima del fondo
+        gl.clearColor(SKY[0], SKY[1], SKY[2], SKY[3]);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.enable(gl.DEPTH_TEST);
 
