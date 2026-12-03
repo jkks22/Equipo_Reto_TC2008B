@@ -33,3 +33,55 @@ Considera y reflexiona acerca de las siguientes preguntas para guiarte durante l
 ### Etapa 2.2: Animación gráfica en tres dimensiones
 
 - ¿Cómo se implementa un sistema 3D para visualizar los datos de movimiento de los automóviles, resultado de la simulación?
+
+## Cómo correr el proyecto
+
+El proyecto está en `BaseProject` y tiene dos servidores: el backend de Mesa con Flask en `TrafficBackend`, en el puerto 8585, y el visor WebGL con Vite en `Frontend`, en el puerto 5173. Cuando los dos están corriendo, el visor se abre en http://localhost:5173/.
+
+### Con Docker Compose
+
+Requiere [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+cd BaseProject
+docker compose up --build
+```
+
+La primera vez construye las dos imágenes. Después basta con `docker compose up`. Para detenerlo: `Ctrl+C` y luego `docker compose down`.
+
+### Local, sin Docker
+
+Requiere Python 3.12 y Node.js 22 o más reciente.
+
+1. Backend, en una terminal:
+
+    ```bash
+    cd BaseProject/TrafficBackend
+    python -m venv .venv
+    source .venv/bin/activate        # Windows: .venv\Scripts\activate
+    pip install -r requirements.txt
+    python city_server.py
+    ```
+
+2. Visor, en otra terminal:
+
+    ```bash
+    cd BaseProject/Frontend
+    npm install
+    npx vite
+    ```
+
+3. Abrir http://localhost:5173/ en una sola pestaña, porque cada pestaña avanza la misma simulación.
+
+### Métricas
+
+`metricas.py` corre la simulación sin visor y guarda las gráficas y tablas en `TrafficBackend/metricas/`. Usa el mismo entorno del backend, más numpy y matplotlib:
+
+```bash
+cd BaseProject/TrafficBackend
+pip install numpy matplotlib
+python metricas.py               # 10 corridas de 3000 steps con cada estrategia
+python metricas.py --help        # opciones: --Steps, --Corridas, --Semilla, --Estrategia
+```
+
+Con los valores por defecto tarda unos 16 minutos.
