@@ -13,7 +13,7 @@ import { Object3DProgram } from './object3d_multi_shader';
 import { Scene } from '../libs/scene_multi_shader.js';
 
 // Define the agent server URI
-const agent_server_uri = "http://localhost:8585/";
+export const agent_server_uri = "http://localhost:8585/";
 
 // Initialize arrays to store agents and obstacles
 export const agents: Object3DProgram[] = [];
