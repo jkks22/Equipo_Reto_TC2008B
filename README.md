@@ -85,3 +85,7 @@ python metricas.py --help        # opciones: --Steps, --Corridas, --Semilla, --E
 ```
 
 Con los valores por defecto tarda unos 16 minutos.
+
+## Créditos
+
+Basado en el código del repositorio [TC2008B](https://github.com/gilecheverria/TC2008B) de Gilberto Echeverría Furió.
