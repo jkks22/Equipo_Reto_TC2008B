@@ -3,6 +3,8 @@
  * El asfalto y la banqueta salen de la textura de la calle (street_atlas.png,
  * recortes reducidos de road_Polygon_1_BaseColor.png) y las rayas se pintan
  * segun los vecinos de cada celda del mapa.
+ * declaracion de ia: se uso ia para construir este archivo: armar la textura con el atlas de la calle,
+ * pintar las rayas segun los vecinos de cada celda y el plano con sus coordenadas de textura.
  */
 
 'use strict';
