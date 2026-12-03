@@ -74,7 +74,9 @@ def getAgents():
             # print(f"AGENTS: {agents}")
 
             agentPositions = [
-                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1]}
+                {"id": str(a.unique_id), "x": coordinate[0], "y": 1, "z": coordinate[1],
+                 # el visor dibuja el modelo de ambulancia si es True
+                 "ambulance": isinstance(a, Ambulance)}
                 for (coordinate, a) in agents
             ]
             # print(f"AGENT POSITIONS: {agentPositions}")
@@ -121,6 +123,24 @@ def getObstacles():
             return jsonify({"message": "Error with obstacle positions"}), 500
 
 
+# estado de cada semaforo: True es verde
+@app.route("/getLights", methods=["GET"])
+@cross_origin()
+def getLights():
+    global cityModel
+
+    if request.method == "GET":
+        try:
+            lights = [
+                {"x": light.cell.coordinate[0], "z": light.cell.coordinate[1], "state": light.state}
+                for light in cityModel.traffic_lights
+            ]
+            return jsonify({"lights": lights})
+        except Exception as e:
+            print(e)
+            return jsonify({"message": "Error with the traffic lights"}), 500
+
+
 # This route will be used to update the model
 @app.route("/update", methods=["GET"])
 @cross_origin()
@@ -128,13 +148,22 @@ def updateModel():
     global currentStep, cityModel
     if request.method == "GET":
         try:
+            # el visor puede mandar el maximo de ambulancias de su slider
+            if "ambulancias" in request.args:
+                cityModel.max_ambulancias = int(request.args["ambulancias"])
             # Update the model and return a message to WebGL saying that the model was updated successfully
-            cityModel.step()
-            currentStep += 1
+            # cuando ya no caben autos en las esquinas la simulacion se detiene y no avanza mas
+            if cityModel.running:
+                cityModel.step()
+                currentStep += 1
             return jsonify(
                 {
                     "message": f"Model updated to step {currentStep}.",
                     "currentStep": currentStep,
+                    # contadores de autos del modelo
+                    "autosGenerados": cityModel.autosGenerados,
+                    "autosLlegados": cityModel.autosLlegados,
+                    "autosCirculando": cityModel.autosCirculando,
                 }
             )
         except Exception as e:
